@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Siêu Mario 8-bit - 3 Màn Cổ Điển</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #111;
+            --nes-red: #e52521;
+            --nes-gold: #fbd000;
+            --nes-blue: #049cd8;
+            --nes-green: #43b047;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-dark);
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Khung máy chơi game */
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 960px;
+            aspect-ratio: 16 / 9;
+            background: #000;
+            border: 4px solid #333;
+            border-radius: 12px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* Thanh HUD kiểu Arcade */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            font-size: clamp(9px, 1.5vw, 14px);
+            text-shadow: 2px 2px 0 #000;
+            pointer-events: none;
+            z-index: 10;
+            line-height: 1.5;
+        }
+
+        .hud-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .hud-label {
+            color: #fff;
+            font-size: 0.85em;
+            opacity: 0.9;
+        }
+
+        .hud-value {
+            color: var(--nes-gold);
+            margin-top: 2px;
+        }
+
+        /* Nút bật tắt âm thanh */
+        #audio-btn {
+            position: absolute;
+            top: 12px;
+            right: 14px;
+            z-index: 30;
+            background: rgba(0, 0, 0, 0.55);
+            border: 2px solid #fff;
+            border-radius: 8px;
+            color: #fff;
+            font-family: inherit;
+            font-size: 14px;
+            padding: 6px 10px;
+            cursor: pointer;
+            pointer-events: auto;
+            transition: transform 0.1s;
+        }
+
+        #audio-btn:active {
+            transform: scale(0.92);
+        }
+
+        /* Màn hình Overlay (Bắt đầu, Chuyển màn, Game Over, Chiến thắng) */
+        #overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.78);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            z-index: 20;
+            padding: 20px;
+        }
+
+        #overlay.hidden {
+            display: none;
+        }
+
+        #overlay-title {
+            font-size: clamp(20px, 4vw, 38px);
+            color: var(--nes-gold);
+            text-shadow: 4px 4px 0 #b81b18;
+            margin-bottom: 18px;
+            line-height: 1.4;
+        }
+
+        #overlay-sub {
+            font-size: clamp(10px, 1.8vw, 15px);
+            color: #fff;
+            line-height: 1.9;
+            margin-bottom: 26px;
+            max-width: 600px;
+        }
+
+        .nes-btn {
+            background: var(--nes-red);
+            color: #fff;
+            border: 4px solid #fff;
+            border-radius: 8px;
+            padding: 14px 28px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(12px, 2vw, 16px);
+            cursor: pointer;
+            box-shadow: 0 6px 0 #8a110e;
+            transition: all 0.1s;
+        }
+
+        .nes-btn:hover {
+            background: #ff3a35;
+        }
+
+        .nes-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #8a110e;
+        }
+
+        /* Hướng dẫn phím ở màn hình PC */
+        #controls-hint {
+            margin-top: 12px;
+            font-size: 10px;
+            color: #aaa;
+            text-align: center;
+            line-height: 1.6;
+        }
+
+        /* Nút bấm cảm ứng cho di động / tablet / TV box */
+        #touch-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 960px;
+            padding: 14px 20px;
+            margin-top: 6px;
+            gap: 16px;
+        }
+
+        .touch-cluster {
+            display: flex;
+            gap: 14px;
+        }
+
+        .touch-btn {
+            width: clamp(56px, 14vw, 76px);
+            height: clamp(56px, 14vw, 76px);
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.14);
+            border: 3px solid rgba(255, 255, 255, 0.55);
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(16px, 4vw, 22px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: background 0.1s, transform 0.1s;
+        }
+
+        .touch-btn.jump-btn {
+            width: clamp(72px, 18vw, 96px);
+            height: clamp(72px, 18vw, 96px);
+            background: rgba(229, 37, 33, 0.55);
+            border-color: rgba(255, 255, 255, 0.85);
+            font-size: clamp(10px, 2.5vw, 13px);
+        }
+
+        .touch-btn.active {
+            background: rgba(251, 208, 0, 0.65);
+            border-color: #fff;
+            transform: scale(0.93);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-wrapper">
+        <canvas id="gameCanvas" width="800" height="450"></canvas>
+
+        <!-- Thanh thông tin HUD -->
+        <div id="hud">
+            <div class="hud-group">
+                <span class="hud-label">ĐIỂM</span>
+                <span class="hud-value" id="hud-score">000000</span>
+            </div>
+            <div class="hud-group">
+                <span class="hud-label">XU</span>
+                <span class="hud-value" id="hud-coins">×00</span>
+            </div>
+            <div class="hud-group">
+                <span class="hud-label">MÀN</span>
+                <span class="hud-value" id="hud-level">1-1</span>
+            </div>
+            <div class="hud-group">
+                <span class="hud-label">MẠNG</span>
+                <span class="hud-value" id="hud-lives">❤ 3</span>
+            </div>
+            <div class="hud-group" style="margin-right: 48px;">
+                <span class="hud-label">THỜI GIAN</span>
+                <span class="hud-value" id="hud-time">300</span>
+            </div>
+        </div>
+
+        <!-- Nút Loa bật/tắt âm thanh -->
+        <button id="audio-btn" title="Bật/Tắt âm thanh">🔊</button>
+
+        <!-- Màn hình thông báo -->
+        <div id="overlay">
+            <div id="overlay-title">SIÊU MARIO 8-BIT</div>
+            <div id="overlay-sub">
+                Chinh phục 3 màn chơi cổ điển!<br>
+                Màn 1-1: Đồng Cỏ &bull; Màn 1-2: Hầm Ngầm &bull; Màn 1-3: Hoàng Hôn<br><br>
+                Ăn Nấm Đỏ để lớn lên &amp; phá gạch!
+            </div>
+            <button class="nes-btn" id="start-btn">BẮT ĐẦU</button>
+        </div>
+    </div>
+
+    <!-- Hướng dẫn bàn phím -->
+    <div id="controls-hint">
+        Di chuyển: [A / D] hoặc [← / →] &nbsp;|&nbsp; Nhảy: [Space / W / ↑] (Giữ lâu để nhảy cao hơn)
+    </div>
+
+    <!-- Bộ nút điều khiển cảm ứng -->
+    <div id="touch-controls">
+        <div class="touch-cluster">
+            <button class="touch-btn" id="btn-left" aria-label="Trái">◄</button>
+            <button class="touch-btn" id="btn-right" aria-label="Phải">►</button>
+        </div>
+        <div class="touch-cluster">
+            <button class="touch-btn jump-btn" id="btn-jump" aria-label="Nhảy">NHẢY</button>
+        </div>
+    </div>
+
+<script>
+/**
+ * ============================================================
+ * SIÊU MARIO 8-BIT (NINTENDO NES STYLE) - 3 MÀN CHƠI
+ * ============================================================
+ */
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// Kích thước chuẩn logic của game (tỉ lệ 16:9)
+const VIEW_W = 800;
+const VIEW_H = 450;
+const TILE = 32; // Kích thước mỗi ô gạch pixel
+
+// Các phần tử UI
+const hudScore = document.getElementById('hud-score');
+const hudCoins = document.getElementById('hud-coins');
+const hudLevel = document.getElementById('hud-level');
+const hudLives = document.getElementById('hud-lives');
+const hudTime  = document.getElementById('hud-time');
+const overlay  = document.getElementById('overlay');
+const overlayTitle = document.getElementById('overlay-title');
+const overlaySub   = document.getElementById('overlay-sub');
+const startBtn     = document.getElementById('start-btn');
+const audioBtn     = document.getElementById('audio-btn');
+
+// ============================================================
+// HỆ THỐNG ÂM THANH 8-BIT (WEB AUDIO API)
+// ============================================================
+class ChiptuneAudio {
+    constructor() {
+        this.ctx = null;
+        this.enabled = true;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+                this.ctx = new AudioCtx();
+            }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggle() {
+        this.enabled = !this.enabled;
+        audioBtn.textContent = this.enabled ? '🔊' : '🔇';
+    }
+
+    playTone(freq, endFreq, duration, type = 'square', volume = 0.12, delay = 0) {
+        if (!this.enabled || !this.ctx) return;
+        try {
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (endFreq !== freq) {
+                osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+            }
+            gain.gain.setValueAtTime(volume, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+        } catch (e) {}
+    }
+
+    jump(isBig) {
+        if (isBig) {
+            this.playTone(180, 520, 0.16, 'square', 0.11);
+        } else {
+            this.playTone(260, 720, 0.14, 'square', 0.11);
+        }
+    }
+
+    coin() {
+        this.playTone(988, 988, 0.08, 'square', 0.1, 0);
+        this.playTone(1319, 1319, 0.25, 'square', 0.1, 0.08);
+    }
+
+    powerupAppear() {
+        [330, 392, 494, 587, 659].forEach((f, i) => {
+            this.playTone(f, f, 0.07, 'square', 0.09, i * 0.06);
+        });
+    }
+
+    powerup() {
+        const notes = [523, 659, 784, 1046, 784, 1046, 1318];
+        notes.forEach((f, i) => {
+            this.playTone(f, f, 0.08, 'square', 0.1, i * 0.065);
+        });
+    }
+
+    stomp() {
+        this.playTone(320, 90, 0.12, 'sawtooth', 0.14);
+    }
+
+    kick() {
+        this.playTone(220, 480, 0.09, 'square', 0.12);
+    }
+
+    brickBreak() {
+        this.playTone(180, 60, 0.12, 'sawtooth', 0.16, 0);
+        this.playTone(140, 45, 0.14, 'square', 0.12, 0.04);
+    }
+
+    bump() {
+        this.playTone(150, 90, 0.08, 'triangle', 0.16);
+    }
+
+    hurt() {
+        this.playTone(400, 120, 0.25, 'sawtooth', 0.14);
+    }
+
+    die() {
+        const notes = [494, 440, 392, 349, 330, 262, 196];
+        notes.forEach((f, i) => {
+            this.playTone(f, f * 0.95, 0.11, 'square', 0.12, i * 0.11);
+        });
+    }
+
+    flagpole() {
+        const notes = [523, 659, 784, 1046, 784, 1046, 1318];
+        notes.forEach((f, i) => {
+            this.playTone(f, f, 0.12, 'square', 0.11, i * 0.09);
+        });
+    }
+
+    victory() {
+        const melody = [523, 523, 523, 523, 415, 466, 523, 466, 523];
+        const times  = [0, 0.15, 0.3, 0.45, 0.65, 0.85, 1.05, 1.25, 1.45];
+        melody.forEach((f, i) => {
+            this.playTone(f, f, i === melody.length - 1 ? 0.45 : 0.13, 'square', 0.12, times[i]);
+        });
+    }
+}
+
+const sfx = new ChiptuneAudio();
+audioBtn.addEventListener('click', () => {
+    sfx.init();
+    sfx.toggle();
+});
+
+// ============================================================
+// QUẢN LÝ INPUT (BÀN PHÍM & CẢM ỨNG)
+// ============================================================
+const keys = {
+    left: false,
+    right: false,
+    jump: false,
+    jumpPressed: false // chỉ true ở frame đầu tiên khi vừa nhấn
+};
+
+window.addEventListener('keydown', (e) => {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+        e.preventDefault();
+    }
+    sfx.init();
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+        if (!keys.jump) keys.jumpPressed = true;
+        keys.jump = true;
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+        keys.jump = false;
+    }
+});
+
+function bindTouch(id, keyName, isJump = false) {
+    const el = document.getElementById(id);
+    const start = (e) => {
+        e.preventDefault();
+        sfx.init();
+        if (isJump && !keys.jump) keys.jumpPressed = true;
+        keys[keyName] = true;
+        el.classList.add('active');
+    };
+    const end = (e) => {
+        e.preventDefault();
+        keys[keyName] = false;
+        el.classList.remove('active');
+    };
+    el.addEventListener('touchstart', start, { passive: false });
+    el.addEventListener('touchend', end, { passive: false });
+    el.addEventListener('touchcancel', end, { passive: false });
+    el.addEventListener('mousedown', start);
+    el.addEventListener('mouseup', end);
+    el.addEventListener('mouseleave', end);
+}
+bindTouch('btn-left', 'left');
+bindTouch('btn-right', 'right');
+bindTouch('btn-jump', 'jump', true);
+
+// ============================================================
+// DỮ LIỆU 3 MÀN CHƠI (1-1, 1-2, 1-3)
+// ============================================================
+// Ký hiệu tile:
+// '.' : Trống
+// 'G' : Đất / Nền
+// 'B' : Gạch thường (phá được khi Mario lớn)
+// '?' : Khối hỏi chứa Xu
+// 'M' : Khối hỏi chứa Nấm Đỏ
+// 'H' : Khối gạch cứng (Hard block)
+// 'P' : Ống cống (tạo tự động theo cột)
+// 'C' : Xu vàng lơ lửng
+// 'E' : Goomba
+// 'K' : Koopa (Rùa)
+// 'F' : Cột cờ đích
+
+function createLevelData(index) {
+    if (index === 0) {
+        // MÀN 1-1: ĐỒNG CỎ BAN NGÀY
+        const theme = {
+            name: '1-1',
+            title: 'ĐỒNG CỎ BAN NGÀY',
+            bgType: 'day',
+            skyTop: '#5c94fc',
+            skyBottom: '#8eb6ff',
+            groundTop: '#c84c0c',
+            groundBody: '#a43808',
+            brickColor: '#c84c0c',
+            brickDark: '#7c2400',
+            pipeColor: '#00a800',
+            pipeLight: '#80d010',
+            pipeDark: '#005800'
+        };
+        const widthTiles = 95;
+        const heightTiles = 14;
+        const tiles = Array.from({ length: heightTiles }, () => Array(widthTiles).fill('.'));
+
+        const fillGround = (x1, x2) => {
+            for (let x = x1; x <= x2; x++) {
+                tiles[12][x] = 'G';
+                tiles[13][x] = 'G';
+            }
+        };
+        // Mặt đất có 2 hố vực vừa phải
+        fillGround(0, 27);
+        fillGround(30, 51);
+        fillGround(55, widthTiles - 1);
+
+        // Khối hỏi và gạch
+        tiles[8][9] = '?';
+        tiles[8][13] = 'B';
+        tiles[8][14] = 'M';
+        tiles[8][15] = 'B';
+        tiles[8][16] = '?';
+        tiles[8][17] = 'B';
+        tiles[4][15] = '?';
+
+        // Ống cống
+        const addPipe = (x, h) => {
+            for (let y = 12 - h; y < 12; y++) {
+                tiles[y][x] = 'p';
+                tiles[y][x + 1] = 'p';
+            }
+            tiles[12 - h][x] = 'P';
+            tiles[12 - h][x + 1] = 'P';
+        };
+        addPipe(20, 2);
+        addPipe(32, 3);
+        addPipe(42, 4);
+
+        // Xu trên không
+        tiles[6][24] = 'C'; tiles[6][25] = 'C'; tiles[6][26] = 'C';
+        tiles[7][36] = 'C'; tiles[7][37] = 'C'; tiles[7][38] = 'C';
+
+        // Khu vực giữa màn
+        tiles[8][46] = 'B'; tiles[8][47] = '?'; tiles[8][48] = 'B';
+        tiles[4][50] = 'C'; tiles[4][51] = 'C'; tiles[4][52] = 'C';
+
+        // Bậc thang gạch cứng trước cột cờ
+        for (let i = 0; i < 4; i++) {
+            for (let j = 0; j <= i; j++) {
+                tiles[11 - j][60 + i] = 'H';
+                tiles[11 - j][68 - i] = 'H';
+            }
+        }
+        tiles[8][64] = 'M';
+        tiles[8][65] = '?';
+
+        // Cầu thang cuối màn
+        for (let i = 0; i < 6; i++) {
+            for (let j = 0; j <= i; j++) {
+                tiles[11 - j][74 + i] = 'H';
+            }
+        }
+
+        // Kẻ địch
+        const enemies = [
+            { type: 'goomba', x: 14 * TILE, y: 11 * TILE },
+            { type: 'goomba', x: 24 * TILE, y: 11 * TILE },
+            { type: 'goomba', x: 37 * TILE, y: 11 * TILE },
+            { type: 'goomba', x: 40 * TILE, y: 11 * TILE },
+            { type: 'koopa',  x: 49 * TILE, y: 11 * TILE },
+            { type: 'goomba', x: 58 * TILE, y: 11 * TILE },
+            { type: 'goomba', x: 66 * TILE, y: 11 * TILE },
+            { type: 'koopa',  x: 72 * TILE, y: 11 * TILE }
+        ];
+
+        return { theme, tiles, widthTiles, heightTiles, enemies, movingPlatforms: [], flagX: 84 * TILE };
+    }
+
+    if (index === 1) {
+        // MÀN 1-2: HẦM NGẦM
+        const theme = {
+            name: '1-2',
+            title: 'HẦM NGẦM BÍ ẨN',
+            bgType: 'underground',
+            skyTop: '#080c18',
+            skyBottom: '#101830',
+            groundTop: '#2468a8',
+            groundBody: '#103860',
+            brickColor: '#2468a8',
+            brickDark: '#0a2240',
+            pipeColor: '#008c44',
+            pipeLight: '#48c878',
+            pipeDark: '#004824'
+        };
+        const widthTiles = 98;
+        const heightTiles = 14;
+        const tiles = Array.from({ length: heightTiles }, () => Array(widthTiles).fill('.'));
+
+        // Trần hầm ngầm
+        for (let x = 0; x < widthTiles - 14; x++) {
+            tiles[0][x] = 'H';
+            tiles[1][x] = 'H';
+        }
+
+        const fillGround = (x1, x2) => {
+            for (let x = x1; x <= x2; x++) {
+                tiles[12][x] = 'G';
+                tiles[13][x] = 'G';
+            }
+        };
+        fillGround(0, 22);
+        fillGround(25, 41);
+        fillGround(45, 62);
+        fillGround(66, widthTiles - 1);
+
+        // Các bậc gạch và xu ẩn
+        tiles[8][7] = '?'; tiles[8][8] = 'M'; tiles[8][9] = '?'; tiles[8][10] = 'B';
+        tiles[5][13] = 'C'; tiles[5][14] = 'C'; tiles[5][15] = 'C'; tiles[5][16] = 'C';
+        tiles[8][14] = 'B'; tiles[8][15] = 'B'; tiles[8][16] = 'B';
+
+        // Bậc nhảy qua vực 1
+        tiles[9][23] = 'H'; tiles[9][24] = 'H';
+        tiles[6][24] = 'C'; tiles[6][25] = 'C';
+
+        // Ống cống trong hầm
+        const addPipe = (x, h) => {
+            for (let y = 12 - h; y < 12; y++) {
+                tiles[y][x] = 'p';
+                tiles[y][x + 1] = 'p';
+            }
+            tiles[12 - h][x] = 'P';
+            tiles[12 - h][x + 1] = 'P';
+        };
+        addPipe(29, 2);
+        addPipe(36, 3);
+
+        // Khu vực gạch cao & xu nhiều
+        for (let x = 46; x <= 53; x++) {
+            tiles[8][x] = (x % 2 === 0) ? 'B' : '?';
+            tiles[5][x] = 'C';
+        }
+        tiles[4][50] = 'M';
+
+        // Bậc nhảy qua vực 2
+        tiles[9][63] = 'H'; tiles[9][64] = 'H'; tiles[9][65] = 'H';
+        tiles[6][64] = 'C';
+
+        // Bậc thang dẫn tới cột cờ
+        for (let i = 0; i < 6; i++) {
+            for (let j = 0; j <= i; j++) {
+                tiles[11 - j][75 + i] = 'H';
+            }
+        }
+
+        const enemies = [
+            { type: 'goomba', x: 11 * TILE, y: 11 * TILE },
+            { type: 'koopa',  x: 18 * TILE, y: 11 * TILE },
+            { type: 'goomba', x: 33 * TILE, y: 11 * TILE },
+            { type: 'koopa',  x: 40 * TILE, y: 11 * TILE },
+            { type: 'goomba', x: 48 * TILE, y: 7 * TILE },
+            { type: 'goomba', x: 51 * TILE, y: 7 * TILE },
+            { type: 'koopa',  x: 56 * TILE, y: 11 * TILE },
+            { type: 'goomba', x: 69 * TILE, y: 11 * TILE },
+            { type: 'koopa',  x: 72 * TILE, y: 11 * TILE }
+        ];
+
+        return { theme, tiles, widthTiles, heightTiles, enemies, movingPlatforms: [], flagX: 86 * TILE };
+    }
+
+    // MÀN 1-3: TRÊN MÂY / HOÀNG HÔN
+    const theme = {
+        name: '1-3',
+        title: 'HOÀNG HÔN TRÊN MÂY',
+        bgType: 'sunset',
+        skyTop: '#3e235c',
+        skyBottom: '#f27835',
+        groundTop: '#d45a28',
+        groundBody: '#7a2c14',
+        brickColor: '#e87828',
+        brickDark: '#7a2e08',
+        pipeColor: '#28a868',
+        pipeLight: '#70e898',
+        pipeDark: '#105030'
+    };
+    const widthTiles = 102;
+    const heightTiles = 14;
+    const tiles = Array.from({ length: heightTiles }, () => Array(widthTiles).fill('.'));
+
+    const fillGround = (x1, x2) => {
+        for (let x = x1; x <= x2; x++) {
+            tiles[12][x] = 'G';
+            tiles[13][x] = 'G';
+        }
+    };
+    fillGround(0, 14);
+    fillGround(32, 42);
+    fillGround(60, 68);
+    fillGround(80, widthTiles - 1);
+
+    // Đảo lơ lửng cố định
+    for (let x = 18; x <= 23; x++) tiles[9][x] = 'H';
+    tiles[6][20] = 'M'; tiles[6][21] = '?';
+
+    for (let x = 46; x <= 51; x++) tiles[7][x] = 'H';
+    tiles[4][48] = 'C'; tiles[4][49] = 'C'; tiles[4][50] = 'C';
+
+    // Xu thưởng dọc đường
+    tiles[7][35] = 'C'; tiles[7][36] = 'C'; tiles[7][37] = 'C';
+    tiles[8][63] = 'C'; tiles[8][64] = 'C'; tiles[8][65] = 'C';
+
+    // Bậc thang trước cột cờ
+    for (let i = 0; i < 5; i++) {
+        for (let j = 0; j <= i; j++) {
+            tiles[11 - j][83 + i] = 'H';
+        }
+    }
+
+    // Bục di chuyển (Moving Platforms)
+    const movingPlatforms = [
+        { x: 25 * TILE, y: 8 * TILE, w: 3 * TILE, h: 14, minY: 5 * TILE, maxY: 10.5 * TILE, vx: 0, vy: 1.4 },
+        { x: 43 * TILE, y: 9.5 * TILE, w: 2.5 * TILE, h: 14, minX: 42.5 * TILE, maxX: 46 * TILE, vx: 1.2, vy: 0 },
+        { x: 53 * TILE, y: 6.5 * TILE, w: 3 * TILE, h: 14, minY: 4.5 * TILE, maxY: 9.5 * TILE, vx: 0, vy: -1.6 },
+        { x: 70 * TILE, y: 9 * TILE, w: 3 * TILE, h: 14, minX: 69 * TILE, maxX: 76.5 * TILE, vx: 1.8, vy: 0 }
+    ];
+
+    const enemies = [
+        { type: 'goomba', x: 10 * TILE, y: 11 * TILE },
+        { type: 'koopa',  x: 20 * TILE, y: 8 * TILE },
+        { type: 'goomba', x: 35 * TILE, y: 11 * TILE },
+        { type: 'koopa',  x: 39 * TILE, y: 11 * TILE },
+        { type: 'goomba', x: 48 * TILE, y: 6 * TILE },
+        { type: 'koopa',  x: 63 * TILE, y: 11 * TILE },
+        { type: 'goomba', x: 66 * TILE, y: 11 * TILE },
+        { type: 'koopa',  x: 81 * TILE, y: 11 * TILE }
+    ];
+
+    return { theme, tiles, widthTiles, heightTiles, enemies, movingPlatforms, flagX: 92 * TILE };
+}
+
+// ============================================================
+// BIẾN TRẠNG THÁI GAME
+// ============================================================
+let gameState = 'menu'; // menu, playing, transition, gameover, victory
+let currentLevelIndex = 0;
+let level = null;
+let score = 0;
+let coins = 0;
+let lives = 3;
+let timeLeft = 300;
+let timeTimer = 0;
+let cameraX = 0;
+let frameCount = 0;
+
+// Thực thể động
+let player = null;
+let enemies = [];
+let items = [];       // Nấm đỏ
+let particles = [];   // Mảnh vỡ gạch, điểm bay lên
+let floatTexts = [];  // Chữ "+100", "+200"
+let bumpedBlocks = []; // Hiệu ứng gạch nảy lên khi húc
+let flagAnim = { active: false, y: 0, timer: 0 };
+
+// Tạo nhân vật Mario
+function resetPlayer() {
+    player = {
+        x: 3 * TILE,
+        y: 10 * TILE,
+        w: 24,
+        h: 30,
+        vx: 0,
+        vy: 0,
+        facing: 1, // 1: phải, -1: trái
+        onGround: false,
+        isBig: false,
+        invulnTimer: 0,
+        dead: false,
+        walkFrame: 0
+    };
+}
+
+function loadLevel(idx, keepBig = false) {
+    const wasBig = keepBig && player ? player.isBig : false;
+    level = createLevelData(idx);
+    enemies = level.enemies.map(e => ({
+        type: e.type,
+        x: e.x,
+        y: e.y,
+        w: 28,
+        h: e.type === 'koopa' ? 32 : 28,
+        vx: -1.1,
+        vy: 0,
+        alive: true,
+        squished: false,
+        squishTimer: 0,
+        shell: false,
+        shellMoving: false
+    }));
+    items = [];
+    particles = [];
+    floatTexts = [];
+    bumpedBlocks = [];
+    flagAnim = { active: false, y: 5 * TILE, timer: 0 };
+    resetPlayer();
+    if (wasBig) {
+        player.isBig = true;
+        player.h = 46;
+        player.y -= 16;
+    }
+    cameraX = 0;
+    timeLeft = 300;
+    timeTimer = 0;
+    updateHUD();
+}
+
+function updateHUD() {
+    hudScore.textContent = String(score).padStart(6, '0');
+    hudCoins.textContent = '×' + String(coins).padStart(2, '0');
+    hudLevel.textContent = level ? level.theme.name : '1-1';
+    hudLives.textContent = '❤ ' + lives;
+    hudTime.textContent  = String(Math.ceil(timeLeft)).padStart(3, '0');
+}
+
+function addFloatText(text, x, y, color = '#fbd000') {
+    floatTexts.push({ text, x, y, vy: -1.2, life: 45, color });
+}
+
+function spawnBrickParticles(tx, ty) {
+    const cx = tx * TILE + TILE / 2;
+    const cy = ty * TILE + TILE / 2;
+    const dirs = [[-2.5, -6], [2.5, -6], [-1.8, -3.5], [1.8, -3.5]];
+    dirs.forEach(([vx, vy]) => {
+        particles.push({ x: cx, y: cy, vx, vy, size: 10, color: level.theme.brickColor, life: 45 });
+    });
+}
+
+// ============================================================
+// VA CHẠM VỚI GẠCH (TILES)
+// ============================================================
+function isSolidTile(ch) {
+    return ['G', 'B', '?', 'M', 'H', 'P', 'p', 'U'].includes(ch); // U = ô ? đã bị húc
+}
+
+function getTileAt(tx, ty) {
+    if (tx < 0 || tx >= level.widthTiles || ty < 0 || ty >= level.heightTiles) {
+        return '.';
+    }
+    return level.tiles[ty][tx];
+}
+
+function hitBlockFromBelow(tx, ty) {
+    const ch = getTileAt(tx, ty);
+    if (ch === '?' || ch === 'M') {
+        level.tiles[ty][tx] = 'U'; // Đã sử dụng
+        bumpedBlocks.push({ tx, ty, offset: -8, v: 2 });
+        if (ch === '?') {
+            coins++;
+            score += 200;
+            sfx.coin();
+            addFloatText('+200', tx * TILE, ty * TILE - 10, '#fbd000');
+            particles.push({
+                x: tx * TILE + 16, y: ty * TILE, vx: 0, vy: -7,
+                size: 12, color: '#fbd000', life: 28, isCoin: true
+            });
+        } else {
+            // Mọc Nấm Đỏ
+            sfx.powerupAppear();
+            items.push({
+                type: 'mushroom',
+                x: tx * TILE + 2,
+                y: ty * TILE - 28,
+                w: 28,
+                h: 28,
+                vx: 1.6,
+                vy: -2
+            });
+        }
+        updateHUD();
+    } else if (ch === 'B') {
+        if (player.isBig) {
+            level.tiles[ty][tx] = '.';
+            score += 50;
+            sfx.brickBreak();
+            spawnBrickParticles(tx, ty);
+            updateHUD();
+        } else {
+            bumpedBlocks.push({ tx, ty, offset: -6, v: 2 });
+            sfx.bump();
+        }
+    } else if (ch === 'H' || ch === 'U') {
+        sfx.bump();
+    }
+}
+
+// Kiểm tra va chạm hình chữ nhật (AABB)
+function rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+// ============================================================
+// LOGIC MẤT MẠNG & CHUYỂN MÀN
+// ============================================================
+function killPlayer() {
+    if (player.dead) return;
+    player.dead = true;
+    player.vy = -10.5;
+    player.vx = 0;
+    lives--;
+    sfx.die();
+    updateHUD();
+
+    setTimeout(() => {
+        if (lives <= 0) {
+            gameState = 'gameover';
+            overlayTitle.textContent = 'GAME OVER';
+            overlaySub.innerHTML = `Điểm của bạn: <span style="color:#fbd000">${score}</span><br>Hãy thử lại để chinh phục cả 3 màn nhé!`;
+            startBtn.textContent = 'CHƠI LẠI';
+            overlay.classList.remove('hidden');
+        } else {
+            loadLevel(currentLevelIndex, false);
+        }
+    }, 1600);
+}
+
+function hurtPlayer() {
+    if (player.invulnTimer > 0 || player.dead) return;
+    if (player.isBig) {
+        player.isBig = false;
+        player.y += 16;
+        player.h = 30;
+        player.invulnTimer = 95;
+        sfx.hurt();
+    } else {
+        killPlayer();
+    }
+}
+
+function triggerFlagpole() {
+    if (flagAnim.active) return;
+    flagAnim.active = true;
+    flagAnim.y = Math.max(2 * TILE, Math.min(player.y, 10 * TILE));
+    flagAnim.timer = 150;
+    player.vx = 0;
+    player.vy = 0;
+    score += Math.floor(timeLeft) * 10 + 500;
+    updateHUD();
+    sfx.flagpole();
+}
+
+function nextLevelOrWin() {
+    if (currentLevelIndex < 2) {
+        currentLevelIndex++;
+        gameState = 'transition';
+        const nextTheme = createLevelData(currentLevelIndex).theme;
+        overlayTitle.textContent = `MÀN ${nextTheme.name}`;
+        overlaySub.innerHTML = `${nextTheme.title}<br><br>Điểm hiện tại: <span style="color:#fbd000">${score}</span>`;
+        startBtn.textContent = 'TIẾP TỤC';
+        overlay.classList.remove('hidden');
+    } else {
+        gameState = 'victory';
+        sfx.victory();
+        overlayTitle.textContent = 'CHIẾN THẮNG!';
+        overlaySub.innerHTML = `Chúc mừng bạn đã phá đảo cả 3 màn!<br><br>TỔNG ĐIỂM: <span style="color:#fbd000">${score}</span><br>TỔNG XU: <span style="color:#fbd000">${coins}</span>`;
+        startBtn.textContent = 'CHƠI LẠI';
+        overlay.classList.remove('hidden');
+    }
+}
+
+// ============================================================
+// CẬP NHẬT LOGIC MỖI FRAME (UPDATE)
+// ============================================================
+function update() {
+    frameCount++;
+    if (gameState !== 'playing') return;
+
+    // Đếm ngược thời gian
+    if (!flagAnim.active && !player.dead) {
+        timeTimer++;
+        if (timeTimer >= 60) {
+            timeTimer = 0;
+            timeLeft--;
+            updateHUD();
+            if (timeLeft <= 0) {
+                killPlayer();
+            }
+        }
+    }
+
+    // Cập nhật bục di chuyển
+    level.movingPlatforms.forEach(p => {
+        p.prevX = p.x;
+        p.prevY = p.y;
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.minX !== undefined && (p.x <= p.minX || p.x >= p.maxX)) p.vx *= -1;
+        if (p.minY !== undefined && (p.y <= p.minY || p.y >= p.maxY)) p.vy *= -1;
+    });
+
+    // Cập nhật Mario
+    if (player.dead) {
+        player.vy += 0.45;
+        player.y += player.vy;
+    } else if (flagAnim.active) {
+        // Trượt cột cờ & đi vào lâu đài
+        if (flagAnim.y < 10.5 * TILE) {
+            flagAnim.y += 3.2;
+            player.y = Math.min(player.y + 3.2, 12 * TILE - player.h);
+        } else {
+            player.facing = 1;
+            player.x += 2.2;
+            player.walkFrame += 0.25;
+            flagAnim.timer--;
+            if (flagAnim.timer <= 0) {
+                nextLevelOrWin();
+            }
+        }
+    } else {
+        if (player.invulnTimer > 0) player.invulnTimer--;
+
+        // Di chuyển ngang với quán tính
+        const accel = player.onGround ? 0.48 : 0.3;
+        const maxSpeed = 4.6;
+        const friction = player.onGround ? 0.82 : 0.96;
+
+        if (keys.left) {
+            player.vx = Math.max(-maxSpeed, player.vx - accel);
+            player.facing = -1;
+        } else if (keys.right) {
+            player.vx = Math.min(maxSpeed, player.vx + accel);
+            player.facing = 1;
+        } else {
+            player.vx *= friction;
+            if (Math.abs(player.vx) < 0.1) player.vx = 0;
+        }
+
+        // Nhảy (nhảy cao hơn khi giữ nút)
+        if (keys.jumpPressed && player.onGround) {
+            player.vy = -10.8;
+            player.onGround = false;
+            sfx.jump(player.isBig);
+        }
+        keys.jumpPressed = false;
+
+        // Trọng lực thay đổi theo việc giữ nút nhảy
+        const gravity = (player.vy < 0 && keys.jump) ? 0.34 : 0.58;
+        player.vy = Math.min(12, player.vy + gravity);
+
+        // Xử lý di chuyển ngang & va chạm gạch
+        player.x += player.vx;
+        if (player.x < 0) { player.x = 0; player.vx = 0; }
+        const maxWorldX = level.widthTiles * TILE - player.w;
+        if (player.x > maxWorldX) player.x = maxWorldX;
+
+        const leftTile = Math.floor(player.x / TILE);
+        const rightTile = Math.floor((player.x + player.w - 0.1) / TILE);
+        const topTile = Math.floor(player.y / TILE);
+        const bottomTile = Math.floor((player.y + player.h - 0.1) / TILE);
+
+        for (let ty = topTile; ty <= bottomTile; ty++) {
+            for (let tx = leftTile; tx <= rightTile; tx++) {
+                const ch = getTileAt(tx, ty);
+                if (ch === 'C') {
+                    level.tiles[ty][tx] = '.';
+                    coins++;
+                    score += 100;
+                    sfx.coin();
+                    addFloatText('+100', tx * TILE, ty * TILE, '#fbd000');
+                    updateHUD();
+                } else if (isSolidTile(ch)) {
+                    if (player.vx > 0) {
+                        player.x = tx * TILE - player.w;
+                        player.vx = 0;
+                    } else if (player.vx < 0) {
+                        player.x = (tx + 1) * TILE;
+                        player.vx = 0;
+                    }
+                }
+            }
+        }
+
+        // Xử lý di chuyển dọc & va chạm gạch
+        player.y += player.vy;
+        player.onGround = false;
+
+        const l2 = Math.floor(player.x / TILE);
+        const r2 = Math.floor((player.x + player.w - 0.1) / TILE);
+        const t2 = Math.floor(player.y / TILE);
+        const b2 = Math.floor((player.y + player.h - 0.1) / TILE);
+
+        for (let ty = t2; ty <= b2; ty++) {
+            for (let tx = l2; tx <= r2; tx++) {
+                const ch = getTileAt(tx, ty);
+                if (ch === 'C') {
+                    level.tiles[ty][tx] = '.';
+                    coins++;
+                    score += 100;
+                    sfx.coin();
+                    addFloatText('+100', tx * TILE, ty * TILE, '#fbd000');
+                    updateHUD();
+                } else if (isSolidTile(ch)) {
+                    if (player.vy > 0) {
+                        player.y = ty * TILE - player.h;
+                        player.vy = 0;
+                        player.onGround = true;
+                    } else if (player.vy < 0) {
+                        player.y = (ty + 1) * TILE;
+                        player.vy = 0;
+                        hitBlockFromBelow(tx, ty);
+                    }
+                }
+            }
+        }
+
+        // Va chạm bục di chuyển
+        level.movingPlatforms.forEach(p => {
+            if (player.vy >= 0 &&
+                player.x + player.w > p.x && player.x < p.x + p.w &&
+                player.y + player.h >= p.y && player.y + player.h <= p.y + p.h + 8) {
+                player.y = p.y - player.h;
+                player.vy = 0;
+                player.onGround = true;
+                player.x += p.vx;
+            }
+        });
+
+        // Hoạt ảnh bước đi
+        if (player.onGround && Math.abs(player.vx) > 0.2) {
+            player.walkFrame += Math.abs(player.vx) * 0.08;
+        } else {
+            player.walkFrame = 0;
+        }
+
+        // Rơi xuống hố vực
+        if (player.y > VIEW_H + 50) {
+            killPlayer();
+        }
+
+        // Chạm cột cờ đích
+        if (player.x + player.w >= level.flagX && player.x <= level.flagX + 20) {
+            triggerFlagpole();
+        }
+    }
+
+    // Cập nhật Camera mượt mà
+    const targetCam = player.x - VIEW_W * 0.35;
+    cameraX = Math.max(0, Math.min(targetCam, level.widthTiles * TILE - VIEW_W));
+
+    // Cập nhật vật phẩm (Nấm Đỏ)
+    items.forEach((it, idx) => {
+        it.vy = Math.min(8, it.vy + 0.45);
+        it.x += it.vx;
+        it.y += it.vy;
+
+        // Va chạm đất
+        const bx = Math.floor((it.x + it.w / 2) / TILE);
+        const by = Math.floor((it.y + it.h) / TILE);
+        if (isSolidTile(getTileAt(bx, by))) {
+            it.y = by * TILE - it.h;
+            it.vy = 0;
+        }
+        // Đụng tường quay đầu
+        const sideX = Math.floor((it.x + (it.vx > 0 ? it.w : 0)) / TILE);
+        const sideY = Math.floor((it.y + it.h / 2) / TILE);
+        if (isSolidTile(getTileAt(sideX, sideY))) {
+            it.vx *= -1;
+        }
+
+        // Mario ăn nấm
+        if (!player.dead && rectsOverlap(player, it)) {
+            items.splice(idx, 1);
+            score += 1000;
+            sfx.powerup();
+            addFloatText('+1000', it.x, it.y - 10, '#ff4d4d');
+            if (!player.isBig) {
+                player.isBig = true;
+                player.y -= 16;
+                player.h = 46;
+            }
+            updateHUD();
+        }
+    });
+
+    // Cập nhật kẻ địch (Goomba & Koopa)
+    enemies.forEach(en => {
+        if (!en.alive) return;
+        if (en.squished) {
+            en.squishTimer--;
+            if (en.squishTimer <= 0) en.alive = false;
+            return;
+        }
+
+        en.vy = Math.min(10, en.vy + 0.45);
+        en.x += en.vx;
+        en.y += en.vy;
+
+        // Va chạm đất
+        const footY = Math.floor((en.y + en.h) / TILE);
+        const midX = Math.floor((en.x + en.w / 2) / TILE);
+        if (isSolidTile(getTileAt(midX, footY))) {
+            en.y = footY * TILE - en.h;
+            en.vy = 0;
+        }
+        // Quay đầu khi chạm tường
+        const wallX = Math.floor((en.x + (en.vx > 0 ? en.w : 0)) / TILE);
+        const midY = Math.floor((en.y + en.h / 2) / TILE);
+        if (isSolidTile(getTileAt(wallX, midY)) || en.x < 0) {
+            en.vx *= -1;
+        }
+
+        // Mai rùa trượt tiêu diệt kẻ địch khác
+        if (en.shell && en.shellMoving) {
+            enemies.forEach(other => {
+                if (other !== en && other.alive && !other.squished && rectsOverlap(en, other)) {
+                    other.alive = false;
+                    score += 200;
+                    sfx.stomp();
+                    addFloatText('+200', other.x, other.y, '#fff');
+                    updateHUD();
+                }
+            });
+        }
+
+        // Va chạm với Mario
+        if (!player.dead && !flagAnim.active && rectsOverlap(player, en)) {
+            const isStomp = player.vy > 0 && (player.y + player.h - player.vy) <= en.y + 14;
+            if (isStomp) {
+                player.vy = -8.2;
+                if (en.type === 'goomba') {
+                    en.squished = true;
+                    en.squishTimer = 24;
+                    score += 100;
+                    sfx.stomp();
+                    addFloatText('+100', en.x, en.y - 8, '#fff');
+                } else {
+                    // Koopa rụt mai hoặc trượt đi
+                    if (!en.shell) {
+                        en.shell = true;
+                        en.h = 24;
+                        en.y += 8;
+                        en.vx = 0;
+                        score += 100;
+                        sfx.stomp();
+                        addFloatText('+100', en.x, en.y - 8, '#fff');
+                    } else {
+                        en.shellMoving = !en.shellMoving;
+                        en.vx = en.shellMoving ? (player.x < en.x ? 5.5 : -5.5) : 0;
+                        sfx.kick();
+                    }
+                }
+                updateHUD();
+            } else if (en.shell && !en.shellMoving) {
+                // Đá mai đứng yên
+                en.shellMoving = true;
+                en.vx = player.x < en.x ? 5.5 : -5.5;
+                sfx.kick();
+            } else {
+                hurtPlayer();
+            }
+        }
+    });
+
+    // Cập nhật hiệu ứng gạch nảy
+    bumpedBlocks.forEach((b, i) => {
+        b.offset += b.v;
+        if (b.offset >= 0) bumpedBlocks.splice(i, 1);
+    });
+
+    // Cập nhật hạt hiệu ứng
+    particles.forEach((p, i) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.isCoin ? 0.55 : 0.35;
+        p.life--;
+        if (p.life <= 0) particles.splice(i, 1);
+    });
+
+    // Cập nhật chữ bay lên
+    floatTexts.forEach((t, i) => {
+        t.y += t.vy;
+        t.life--;
+        if (t.life <= 0) floatTexts.splice(i, 1);
+    });
+}
+
+// ============================================================
+// VẼ ĐỒ HỌA PIXEL ART (RENDER)
+// ============================================================
+function drawBackground() {
+    const t = level.theme;
+    const grad = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+    grad.addColorStop(0, t.skyTop);
+    grad.addColorStop(1, t.skyBottom);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+    if (t.bgType === 'day') {
+        // Mây trắng & bụi cỏ parallax
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        for (let i = 0; i < 8; i++) {
+            const cx = ((i * 220 - cameraX * 0.25) % (VIEW_W + 200) + VIEW_W + 200) % (VIEW_W + 200) - 100;
+            const cy = 65 + (i % 3) * 32;
+            ctx.fillRect(cx, cy, 48, 16);
+            ctx.fillRect(cx + 10, cy - 10, 28, 10);
+        }
+        // Bụi cỏ xanh xa
+        ctx.fillStyle = '#00a800';
+        for (let i = 0; i < 7; i++) {
+            const bx = ((i * 260 - cameraX * 0.4) % (VIEW_W + 260) + VIEW_W + 260) % (VIEW_W + 260) - 80;
+            ctx.beginPath();
+            ctx.arc(bx + 24, 12 * TILE, 26, Math.PI, 0);
+            ctx.arc(bx + 54, 12 * TILE, 20, Math.PI, 0);
+            ctx.fill();
+        }
+    } else if (t.bgType === 'sunset') {
+        // Mặt trời hoàng hôn
+        ctx.fillStyle = '#ffdf6b';
+        ctx.beginPath();
+        ctx.arc(620, 140, 56, 0, Math.PI * 2);
+        ctx.fill();
+        // Mây hồng tím
+        ctx.fillStyle = 'rgba(255, 190, 160, 0.45)';
+        for (let i = 0; i < 6; i++) {
+            const cx = ((i * 240 - cameraX * 0.2) % (VIEW_W + 200) + VIEW_W + 200) % (VIEW_W + 200) - 100;
+            const cy = 90 + (i % 2) * 45;
+            ctx.fillRect(cx, cy, 72, 16);
+            ctx.fillRect(cx + 14, cy - 10, 44, 10);
+        }
+    }
+}
+
+function drawTile(ch, tx, ty) {
+    let x = tx * TILE - cameraX;
+    let y = ty * TILE;
+    const bump = bumpedBlocks.find(b => b.tx === tx && b.ty === ty);
+    if (bump) y += bump.offset;
+
+    const t = level.theme;
+
+    if (ch === 'G') {
+        ctx.fillStyle = t.groundBody;
+        ctx.fillRect(x, y, TILE, TILE);
+        ctx.fillStyle = t.groundTop;
+        ctx.fillRect(x, y, TILE, 6);
+        ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+        ctx.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+    } else if (ch === 'B') {
+        ctx.fillStyle = t.brickColor;
+        ctx.fillRect(x, y, TILE, TILE);
+        ctx.fillStyle = t.brickDark;
+        ctx.fillRect(x, y + 15, TILE, 2);
+        ctx.fillRect(x + 15, y, 2, 15);
+        ctx.fillRect(x + 7, y + 17, 2, 15);
+        ctx.fillRect(x + 23, y + 17, 2, 15);
+        ctx.strokeStyle = '#000';
+        ctx.strokeRect(x, y, TILE, TILE);
+    } else if (ch === '?' || ch === 'M') {
+        const pulse = Math.sin(frameCount * 0.12) > 0 ? '#fbd000' : '#f89800';
+        ctx.fillStyle = pulse;
+        ctx.fillRect(x, y, TILE, TILE);
+        ctx.strokeStyle = '#000';
+        ctx.strokeRect(x, y, TILE, TILE);
+        ctx.fillStyle = '#000';
+        ctx.font = 'bold 18px "Press Start 2P", monospace';
+        ctx.fillText('?', x + 8, y + 24);
+    } else if (ch === 'U') {
+        ctx.fillStyle = '#6c5236';
+        ctx.fillRect(x, y, TILE, TILE);
+        ctx.strokeStyle = '#000';
+        ctx.strokeRect(x, y, TILE, TILE);
+    } else if (ch === 'H') {
+        ctx.fillStyle = t.bgType === 'underground' ? '#1c4f82' : '#9c5a2c';
+        ctx.fillRect(x, y, TILE, TILE);
+        ctx.strokeStyle = '#000';
+        ctx.strokeRect(x, y, TILE, TILE);
+        ctx.fillStyle = 'rgba(255,255,255,0.2)';
+        ctx.fillRect(x + 2, y + 2, TILE - 4, 4);
+    } else if (ch === 'P' || ch === 'p') {
+        ctx.fillStyle = t.pipeColor;
+        ctx.fillRect(x, y, TILE, TILE);
+        ctx.fillStyle = t.pipeLight;
+        ctx.fillRect(x + 4, y, 6, TILE);
+        ctx.fillStyle = t.pipeDark;
+        ctx.fillRect(x + TILE - 6, y, 6, TILE);
+        ctx.strokeStyle = '#000';
+        ctx.strokeRect(x, y, TILE, TILE);
+    } else if (ch === 'C') {
+        const wobble = Math.abs(Math.sin(frameCount * 0.1 + tx)) * 6;
+        ctx.fillStyle = '#fbd000';
+        ctx.beginPath();
+        ctx.ellipse(x + 16, y + 16, 4 + wobble, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#b86800';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+}
+
+function drawFlagAndCastle() {
+    const fx = level.flagX - cameraX;
+    // Cột cờ
+    ctx.fillStyle = '#ddd';
+    ctx.fillRect(fx + 6, 3 * TILE, 6, 9 * TILE);
+    ctx.fillStyle = '#43b047';
+    ctx.beginPath();
+    ctx.arc(fx + 9, 3 * TILE, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Lá cờ
+    const flagY = flagAnim.active ? flagAnim.y : 3.4 * TILE;
+    ctx.fillStyle = '#43b047';
+    ctx.beginPath();
+    ctx.moveTo(fx + 6, flagY);
+    ctx.lineTo(fx - 26, flagY + 14);
+    ctx.lineTo(fx + 6, flagY + 26);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lâu đài nhỏ ở cuối màn
+    const cx = fx + 120;
+    const cy = 12 * TILE;
+    ctx.fillStyle = '#b45828';
+    ctx.fillRect(cx, cy - 96, 112, 96);
+    ctx.fillRect(cx + 22, cy - 134, 68, 38);
+    // Cổng lâu đài
+    ctx.fillStyle = '#111';
+    ctx.fillRect(cx + 38, cy - 42, 36, 42);
+    ctx.beginPath();
+    ctx.arc(cx + 56, cy - 42, 18, Math.PI, 0);
+    ctx.fill();
+    // Chóp răng cưa
+    ctx.fillStyle = '#d4783c';
+    for (let i = 0; i < 4; i++) {
+        ctx.fillRect(cx + i * 32, cy - 108, 16, 12);
+    }
+}
+
+function drawMario() {
+    if (player.invulnTimer > 0 && Math.floor(frameCount / 4) % 2 === 0) return;
+
+    const x = player.x - cameraX;
+    const y = player.y;
+    const w = player.w;
+    const h = player.h;
+
+    ctx.save();
+    ctx.translate(x + w / 2, y);
+    ctx.scale(player.facing, 1);
+
+    const bigScale = player.isBig ? 1.45 : 1;
+    ctx.scale(1, bigScale);
+    const drawH = 30;
+
+    // Mũ đỏ
+    ctx.fillStyle = '#e52521';
+    ctx.fillRect(-10, 0, 20, 7);
+    ctx.fillRect(-10, 4, 24, 4);
+
+    // Khuôn mặt
+    ctx.fillStyle = '#ffcca0';
+    ctx.fillRect(-9, 8, 18, 9);
+    // Mắt & ria
+    ctx.fillStyle = '#000';
+    ctx.fillRect(3, 10, 3, 3);
+    ctx.fillRect(2, 14, 7, 2);
+
+    // Áo đỏ & quần yếm xanh
+    ctx.fillStyle = '#e52521';
+    ctx.fillRect(-9, 17, 18, 6);
+    ctx.fillStyle = '#0468d8';
+    ctx.fillRect(-8, 18, 16, 8);
+
+    // Nút áo vàng
+    ctx.fillStyle = '#fbd000';
+    ctx.fillRect(-5, 19, 3, 3);
+    ctx.fillRect(2, 19, 3, 3);
+
+    // Chân (hoạt ảnh chạy)
+    const swing = Math.sin(player.walkFrame * 2) * 3;
+    ctx.fillStyle = '#6b3e1e';
+    if (!player.onGround) {
+        ctx.fillRect(-9, 25, 8, 5);
+        ctx.fillRect(2, 24, 8, 5);
+    } else {
+        ctx.fillRect(-9 + swing, 25, 8, 5);
+        ctx.fillRect(1 - swing, 25, 8, 5);
+    }
+
+    ctx.restore();
+}
+
+function drawEnemies() {
+    enemies.forEach(en => {
+        if (!en.alive) return;
+        const x = en.x - cameraX;
+        const y = en.y;
+        if (x < -50 || x > VIEW_W + 50) return;
+
+        if (en.type === 'goomba') {
+            if (en.squished) {
+                ctx.fillStyle = '#8b4513';
+                ctx.fillRect(x, y + 18, en.w, 10);
+            } else {
+                // Thân nấm nâu
+                ctx.fillStyle = '#a0522d';
+                ctx.beginPath();
+                ctx.arc(x + 14, y + 12, 13, Math.PI, 0);
+                ctx.fill();
+                ctx.fillRect(x + 1, y + 10, 26, 10);
+                // Chân
+                ctx.fillStyle = '#f5deb3';
+                ctx.fillRect(x + 6, y + 19, 16, 6);
+                ctx.fillStyle = '#222';
+                const step = Math.sin(frameCount * 0.2) > 0 ? 2 : -2;
+                ctx.fillRect(x + 2, y + 23 + (step > 0 ? 1 : 0), 9, 5);
+                ctx.fillRect(x + 17, y + 23 + (step < 0 ? 1 : 0), 9, 5);
+                // Mắt
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(x + 7, y + 10, 5, 6);
+                ctx.fillRect(x + 16, y + 10, 5, 6);
+                ctx.fillStyle = '#000';
+                ctx.fillRect(x + 9, y + 12, 2, 4);
+                ctx.fillRect(x + 17, y + 12, 2, 4);
+            }
+        } else {
+            // Koopa (Rùa xanh)
+            if (en.shell) {
+                ctx.fillStyle = '#00a800';
+                ctx.beginPath();
+                ctx.arc(x + 14, y + 14, 13, Math.PI, 0);
+                ctx.fill();
+                ctx.fillRect(x + 1, y + 14, 26, 8);
+                ctx.fillStyle = '#f5deb3';
+                ctx.fillRect(x + 3, y + 20, 22, 4);
+            } else {
+                ctx.fillStyle = '#00a800';
+                ctx.beginPath();
+                ctx.arc(x + 14, y + 18, 12, Math.PI, 0);
+                ctx.fill();
+                ctx.fillRect(x + 2, y + 18, 24, 9);
+                // Đầu rùa
+                ctx.fillStyle = '#ffda66';
+                ctx.fillRect(en.vx < 0 ? x : x + 16, y + 4, 12, 14);
+                ctx.fillStyle = '#000';
+                ctx.fillRect(en.vx < 0 ? x + 2 : x + 22, y + 8, 3, 3);
+                // Chân
+                ctx.fillStyle = '#ffda66';
+                ctx.fillRect(x + 4, y + 27, 7, 5);
+                ctx.fillRect(x + 17, y + 27, 7, 5);
+            }
+        }
+    });
+}
+
+function drawItems() {
+    items.forEach(it => {
+        const x = it.x - cameraX;
+        const y = it.y;
+        // Nấm Đỏ tăng lực
+        ctx.fillStyle = '#e52521';
+        ctx.beginPath();
+        ctx.arc(x + 14, y + 14, 13, Math.PI, 0);
+        ctx.fill();
+        ctx.fillRect(x + 1, y + 12, 26, 5);
+        // Chấm trắng trên mũ nấm
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(x + 8, y + 8, 4, 0, Math.PI * 2);
+        ctx.arc(x + 20, y + 9, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        // Thân nấm
+        ctx.fillStyle = '#ffebd2';
+        ctx.fillRect(x + 6, y + 17, 16, 11);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(x + 9, y + 20, 2, 4);
+        ctx.fillRect(x + 17, y + 20, 2, 4);
+    });
+}
+
+function render() {
+    if (!level) return;
+    drawBackground();
+
+    // Chỉ vẽ các ô gạch nằm trong khung hình
+    const startCol = Math.max(0, Math.floor(cameraX / TILE) - 1);
+    const endCol   = Math.min(level.widthTiles - 1, Math.ceil((cameraX + VIEW_W) / TILE) + 1);
+
+    for (let ty = 0; ty < level.heightTiles; ty++) {
+        for (let tx = startCol; tx <= endCol; tx++) {
+            const ch = level.tiles[ty][tx];
+            if (ch !== '.') drawTile(ch, tx, ty);
+        }
+    }
+
+    // Bục di chuyển
+    level.movingPlatforms.forEach(p => {
+        ctx.fillStyle = '#fbd000';
+        ctx.fillRect(p.x - cameraX, p.y, p.w, p.h);
+        ctx.strokeStyle = '#7a3e00';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(p.x - cameraX, p.y, p.w, p.h);
+    });
+
+    drawFlagAndCastle();
+    drawItems();
+    drawEnemies();
+    drawMario();
+
+    // Vẽ hạt hiệu ứng
+    particles.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - cameraX - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    });
+
+    // Vẽ chữ bay lên
+    ctx.font = 'bold 11px "Press Start 2P", monospace';
+    floatTexts.forEach(t => {
+        ctx.fillStyle = '#000';
+        ctx.fillText(t.text, t.x - cameraX + 1, t.y + 1);
+        ctx.fillStyle = t.color;
+        ctx.fillText(t.text, t.x - cameraX, t.y);
+    });
+}
+
+// Vòng lặp game chính
+function gameLoop() {
+    update();
+    render();
+    requestAnimationFrame(gameLoop);
+}
+
+// Xử lý nút Bắt đầu / Tiếp tục / Chơi lại
+startBtn.addEventListener('click', () => {
+    sfx.init();
+    if (gameState === 'menu' || gameState === 'gameover' || gameState === 'victory') {
+        currentLevelIndex = 0;
+        score = 0;
+        coins = 0;
+        lives = 3;
+        loadLevel(0, false);
+    } else if (gameState === 'transition') {
+        loadLevel(currentLevelIndex, true);
+    }
+    gameState = 'playing';
+    overlay.classList.add('hidden');
+});
+
+// Khởi động
+window.onload = () => {
+    loadLevel(0, false);
+    gameLoop();
+};
+</script>
+</body>
+</html>
